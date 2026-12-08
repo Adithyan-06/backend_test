@@ -3,7 +3,7 @@ const express = require("express");
 const swaggerUi = require("swagger-ui-express");
 const swaggerDocument = require("./openapi.json");
 const Database = require("better-sqlite3");
-const { initializeDatabase } = require('./db');
+const { pool, initializeDatabase } = require('./db');
 
 const app = express();
 const db = new Database("tasks.db");
@@ -39,23 +39,39 @@ app.get("/", (req, res) => {
     res.json({ name: "Adithyan M" });
 });
 
-app.get("/tasks", (req, res) => {
-    const tasks = db.prepare("SELECT * FROM tasks").all();
-    res.json(tasks);
+app.get('/tasks', async (req, res) => {
+    try {
+        const result = await pool.query('SELECT * FROM tasks ORDER BY id');
+
+        res.status(200).json(result.rows);
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ error: 'Internal server error' });
+    }
 });
 
-app.get("/tasks/:id", (req, res) => {
-    const id = Number(req.params.id);
+app.get('/tasks/:id', async (req, res) => {
+    try {
+        const id = parseInt(req.params.id, 10);
 
-    const task = db.prepare(
-        "SELECT * FROM tasks WHERE id = ?"
-    ).get(id);
+        if (isNaN(id)) {
+            return res.status(400).json({ error: 'Invalid task ID' });
+        }
 
-    if (!task) {
-        return res.status(404).json({ error: "Task not found" });
+        const result = await pool.query(
+            'SELECT * FROM tasks WHERE id = $1',
+            [id]
+        );
+
+        if (result.rows.length === 0) {
+            return res.status(404).json({ error: 'Task not found' });
+        }
+
+        res.status(200).json(result.rows[0]);
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ error: 'Internal server error' });
     }
-
-    res.json(task);
 });
 
 app.post("/tasks", (req, res) => {
