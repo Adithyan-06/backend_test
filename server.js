@@ -3,6 +3,7 @@ const express = require("express");
 const swaggerUi = require("swagger-ui-express");
 const swaggerDocument = require("./openapi.json");
 const Database = require("better-sqlite3");
+const { initializeDatabase } = require('./db');
 
 const app = express();
 const db = new Database("tasks.db");
@@ -121,5 +122,16 @@ app.delete("/tasks/:id", (req, res) => {
 });
 
 app.listen(3000, () => {
-    console.log("Server running on port 3000");
+    const PORT = 3000;
+
+initializeDatabase()
+    .then(() => {
+        app.listen(PORT, () => {
+            console.log(`Server running on port ${PORT}`);
+        });
+    })
+    .catch((err) => {
+        console.error('Database initialization failed:', err);
+        process.exit(1);
+    });
 });
