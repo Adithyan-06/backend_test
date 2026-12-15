@@ -1,63 +1,101 @@
-# Task CRUD API
+# Task Management API
 
-A simple REST API built using **Node.js**, **Express.js**, and **SQLite** that performs CRUD operations on tasks. The API is documented using **Swagger UI**.
+A REST API for managing tasks, built with **Node.js**, **Express**, and **PostgreSQL**. Docker Compose runs the API and database together.
 
-## Why SQLite?
+## Features
 
-SQLite stores the database in a single file, needs no separate database server or setup, and keeps task data between application restarts.
-
-## Database
-
-The database file is `tasks.db` in the project directory when the server is started from the project root. It is created automatically when the server starts, and the `tasks` table is created if it does not already exist. The file is listed in `.gitignore`, so each fresh clone starts with its own database file; the app adds sample tasks when the database is empty.
-
+- Create, list, retrieve, update, and delete tasks.
+- Store task data in PostgreSQL.
+- Initialize the `tasks` table automatically and add sample tasks when it is empty.
+- Use parameterized SQL queries.
+- Persist database data in a Docker named volume.
+- Explore the API with Swagger UI.
 
 ## Requirements
 
-* Node.js
-* npm
+- Docker with the Compose plugin
 
-## Installation
+## Run with Docker Compose
 
-1. Install dependencies:
+Start the API and database from the project directory:
+
+```bash
+docker compose up --build
+```
+
+The API is available at `http://localhost:3000`. Swagger UI is at `http://localhost:3000/docs`.
+
+Compose starts PostgreSQL 16 and waits for its health check before starting the API. The database is configured with the `tasks` database and a `taskdata` named volume. No `.env` file is needed for this setup; Compose sets `DATABASE_URL` for the API.
+
+Stop the containers:
+
+```bash
+docker compose down
+```
+
+The `taskdata` volume keeps the database contents when containers are stopped or recreated. To delete the database data as well, run:
+
+```bash
+docker compose down --volumes
+```
+
+## Run locally
+
+For running the API with Node.js instead of Docker, install dependencies and provide a PostgreSQL connection string in `DATABASE_URL`:
 
 ```bash
 npm install
+DATABASE_URL=postgres://postgres:dev@localhost:5432/tasks npm start
 ```
 
-2. Start the project:
-
-```bash
-npm start
-```
-
-The API runs at `http://localhost:3000`.
+The PostgreSQL database must be running and accessible using that connection string.
 
 ## API Endpoints
 
-| Method | Endpoint     | Description       |
-| ------ | ------------ | ----------------- |
-| GET    | `/tasks`     | Get all tasks     |
-| GET    | `/tasks/:id` | Get a task by ID  |
-| POST   | `/tasks`     | Create a new task |
-| PUT    | `/tasks/:id` | Update a task     |
-| DELETE | `/tasks/:id` | Delete a task     |
+| Method | Endpoint | Description |
+| ------ | -------- | ----------- |
+| GET | `/tasks` | Get all tasks |
+| GET | `/tasks/:id` | Get a task by ID |
+| POST | `/tasks` | Create a task |
+| PUT | `/tasks/:id` | Update a task |
+| DELETE | `/tasks/:id` | Delete a task |
 
-## Swagger Documentation
+### Example requests
 
-After starting the server, open:
+Create a task:
 
-```text
-http://localhost:3000/docs
+```bash
+curl -X POST http://localhost:3000/tasks \
+  -H "Content-Type: application/json" \
+  -d '{"title":"Complete assignment"}'
 ```
 
-You can test all API endpoints using Swagger UI's **Try it out** feature.
+Get all tasks:
 
-## Stage 4 SQL Example
-
-The following query retrieves all tasks, as used by the `GET /tasks` endpoint:
-
-```sql
-SELECT * FROM tasks;
+```bash
+curl http://localhost:3000/tasks
 ```
 
+Update a task:
 
+```bash
+curl -X PUT http://localhost:3000/tasks/1 \
+  -H "Content-Type: application/json" \
+  -d '{"title":"Study PostgreSQL","done":true}'
+```
+
+Delete a task:
+
+```bash
+curl -X DELETE http://localhost:3000/tasks/1
+```
+
+## Environment Variables
+
+| Variable | Description |
+| -------- | ----------- |
+| `DATABASE_URL` | PostgreSQL connection URL. Set by Docker Compose for the API; required when running locally. |
+
+## Database
+
+PostgreSQL runs in its own container when using Docker Compose. The API creates the `tasks` table on startup and inserts sample tasks if the table is empty. The named volume `taskdata` preserves the database across container restarts.
