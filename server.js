@@ -2,38 +2,14 @@
 const express = require("express");
 const swaggerUi = require("swagger-ui-express");
 const swaggerDocument = require("./openapi.json");
-const Database = require("better-sqlite3");
 const { pool, initializeDatabase } = require('./db');
 
 const app = express();
-const db = new Database("tasks.db");
 
 app.use(express.json());
 app.use("/docs", swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 
-db.exec(`
-    CREATE TABLE IF NOT EXISTS tasks (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        title TEXT NOT NULL,
-        done INTEGER NOT NULL DEFAULT 0
-    )
-`);
 
-const count = db.prepare("SELECT COUNT(*) AS count FROM tasks").get().count;
-
-if (count === 0) {
-    const insert = db.prepare(
-        "INSERT INTO tasks (title, done) VALUES (?, ?)"
-    );
-
-    const seed = db.transaction(() => {
-        insert.run("Study", 0);
-        insert.run("Game", 0);
-        insert.run("Sleep", 0);
-    });
-
-    seed();
-}
 
 app.get("/", (req, res) => {
     res.json({ name: "Adithyan M" });
