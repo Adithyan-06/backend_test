@@ -5,6 +5,8 @@ services:
     container_name: taskapi
     ports:
       - "3000:3000"
+    env_file:
+      - .env
     environment:
       DATABASE_URL: postgres://postgres:dev@db:5432/tasks
     depends_on:
