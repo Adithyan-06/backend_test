@@ -93,28 +93,48 @@ app.get('/public/info', (req, res) => {
     });
 });
 
-app.get('/protected/profile', (req, res) => {
-    const authHeader = req.headers.authorization;
 
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-        return res.status(401).json({
-            error: 'Access token required'
+app.get('/protected/profile', async (req, res) => {
+    try {
+        const authHeader = req.headers.authorization;
+
+        if (!authHeader || !authHeader.startsWith('Bearer ')) {
+            return res.status(401).json({
+                error: 'Access token required'
+            });
+        }
+
+        const token = authHeader.split(' ')[1];
+
+        if (!token) {
+            return res.status(401).json({
+                error: 'Access token required'
+            });
+        }
+
+        const { data, error } = await supabase.auth.getUser(token);
+
+        if (error || !data.user) {
+            return res.status(401).json({
+                error: 'Invalid or expired token'
+            });
+        }
+
+        const user = data.user;
+
+        res.status(200).json({
+            id: user.id,
+            email: user.email,
+            created_at: user.created_at
+        });
+
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({
+            error: 'Internal server error'
         });
     }
-
-    const token = authHeader.split(' ')[1];
-
-    if (!token) {
-        return res.status(401).json({
-            error: 'Access token required'
-        });
-    }
-
-    res.status(200).json({
-        message: 'Token received. Verification will be added in Stage 3.'
-    });
 });
-
 
 
 app.get('/tasks', async (req, res) => {
