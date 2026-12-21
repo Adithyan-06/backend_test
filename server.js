@@ -4,6 +4,8 @@ const swaggerUi = require("swagger-ui-express");
 const swaggerDocument = require("./openapi.json");
 const { pool, initializeDatabase } = require('./db');
 const supabase = require('./supabase');
+const authenticateToken = require('./authMiddleware');
+const { createClient } = require('@supabase/supabase-js');
 
 const app = express();
 
@@ -93,40 +95,49 @@ app.get('/public/info', (req, res) => {
     });
 });
 
+app.get('/protected/profile', authenticateToken, (req, res) => {
+    res.status(200).json({
+        id: req.user.id,
+        email: req.user.email,
+        created_at: req.user.created_at
+    });
+});
 
-app.get('/protected/profile', async (req, res) => {
+app.get('/protected/dashboard', authenticateToken, (req, res) => {
+    res.status(200).json({
+        message: 'Welcome to your dashboard',
+        user_id: req.user.id
+    });
+});
+
+app.post('/auth/logout', authenticateToken, async (req, res) => {
     try {
-        const authHeader = req.headers.authorization;
+        const userSupabase = createClient(
+            process.env.SUPABASE_URL,
+            process.env.SUPABASE_KEY,
+            {
+                global: {
+                    headers: {
+                        Authorization: `Bearer ${req.accessToken}`
+                    }
+                },
+                auth: {
+                    persistSession: false,
+                    autoRefreshToken: false,
+                    detectSessionInUrl: false
+                }
+            }
+        );
 
-        if (!authHeader || !authHeader.startsWith('Bearer ')) {
-            return res.status(401).json({
-                error: 'Access token required'
+        const { error } = await userSupabase.auth.signOut();
+
+        if (error) {
+            return res.status(400).json({
+                error: error.message
             });
         }
 
-        const token = authHeader.split(' ')[1];
-
-        if (!token) {
-            return res.status(401).json({
-                error: 'Access token required'
-            });
-        }
-
-        const { data, error } = await supabase.auth.getUser(token);
-
-        if (error || !data.user) {
-            return res.status(401).json({
-                error: 'Invalid or expired token'
-            });
-        }
-
-        const user = data.user;
-
-        res.status(200).json({
-            id: user.id,
-            email: user.email,
-            created_at: user.created_at
-        });
+        return res.status(204).send();
 
     } catch (err) {
         console.error(err);
@@ -135,7 +146,6 @@ app.get('/protected/profile', async (req, res) => {
         });
     }
 });
-
 
 app.get('/tasks', async (req, res) => {
     try {
